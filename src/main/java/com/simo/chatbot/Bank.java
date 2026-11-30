@@ -3,6 +3,8 @@ package com.simo.chatbot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,8 +55,18 @@ public class Bank {
         return Optional.empty();
     }
 
+    /**
+     * The n most recent payments, newest first. Payments only carry a date, so on the same day the one
+     * added last comes first.
+     */
     public List<Payment> recent(int n) {
-        return payments.stream().sorted((a, b) -> b.date().compareTo(a.date())).limit(n).toList();
+        List<Payment> newestAddedFirst = new ArrayList<>(payments);
+        Collections.reverse(newestAddedFirst);
+        // The sort is stable, so payments on the same day keep the newest-added-first order.
+        return newestAddedFirst.stream()
+                .sorted(Comparator.comparing(Payment::date).reversed())
+                .limit(n)
+                .toList();
     }
 
     /** Why a transfer to this account can't be made, or empty if it's fine. */

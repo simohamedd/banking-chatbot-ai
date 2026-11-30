@@ -77,6 +77,19 @@ class ChatBotTest {
     }
 
     @Test
+    void listsTodaysTransfersNewestFirst() {
+        bank.transfer("12345678", new BigDecimal("1.00"));
+        bank.transfer("87654321", new BigDecimal("2.00"));
+        List<Bank.Payment> recent = bank.recent(3);
+        assertEquals("Transfer to Yusuf (flatmate)", recent.get(0).description());
+        assertEquals("Transfer to Savings pot", recent.get(1).description());
+        assertEquals("Tesco", recent.get(2).description());
+
+        String r = bot.reply("show my last 1 transaction");
+        assertTrue(r.startsWith("Your last transaction:") && r.contains("Yusuf") && !r.contains("Savings pot"), r);
+    }
+
+    @Test
     void transferAsksForMissingDetailsThenConfirms() {
         assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
         assertTrue(bot.reply("12345678").contains("How much"));
