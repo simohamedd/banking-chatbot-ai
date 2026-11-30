@@ -16,6 +16,8 @@ public class ChatBot {
     // A side question asked mid-conversation has to be a clearer match, so a stray reply isn't mistaken for one.
     private static final double SIDE_QUESTION_CONFIDENCE = 0.4;
     private static final java.util.Set<String> SIDE_QUESTIONS = java.util.Set.of("balance", "transactions", "hours");
+    // Requests that replace whatever the bot was waiting on, like "I lost my card" in the middle of a transfer.
+    private static final java.util.Set<String> NEW_REQUESTS = java.util.Set.of("transfer", "block_card", "unblock_card", "goodbye");
     private static final int DEFAULT_TRANSACTIONS = 5;
     private static final int MAX_TRANSACTIONS = 20;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM");
@@ -45,6 +47,11 @@ public class ChatBot {
 
         if (pending != null) {
             if (isSideQuestion(text, p)) return answer(p.label(), text) + "\n" + pendingQuestion();
+            if (isNewRequest(text, p)) {
+                String dropped = droppedPending();
+                clear();
+                return dropped + " " + respond(p.label(), text);
+            }
             String r = continuePending(text);
             if (r != null) return r;
         }
@@ -53,10 +60,14 @@ public class ChatBot {
             return "I'm not sure I understood. I can check your balance, show recent transactions, "
                     + "make a transfer, block or unblock a card, or tell you branch opening hours.";
         }
-        return switch (p.label()) {
+        return respond(p.label(), text);
+    }
+
+    private String respond(String intent, String text) {
+        return switch (intent) {
             case "greeting" -> "Hello! How can I help with your account today?";
             case "goodbye" -> "Thanks for banking with us. Goodbye!";
-            case "balance", "transactions", "hours" -> answer(p.label(), text);
+            case "balance", "transactions", "hours" -> answer(intent, text);
             case "block_card" -> {
                 if (bank.cardBlocked()) yield "Your card is already blocked.";
                 pending = "block";
@@ -108,6 +119,31 @@ public class ChatBot {
         if (isYes(text) || isNo(text)) return false;
         return Entities.amount(text).isEmpty() && Entities.account(text).isEmpty()
                 && bank.payeeMentionedIn(text).isEmpty();
+    }
+
+    /**
+     * True when a reply to a pending question is a different request altogether, so the bot should drop what it
+     * was doing and handle that instead. Yes/no answers never count, and while a transfer is pending a reply
+     * carrying an amount, account or payee is an answer to it.
+     */
+    private boolean isNewRequest(String text, NaiveBayes.Prediction p) {
+        if (!NEW_REQUESTS.contains(p.label()) || p.confidence() < SIDE_QUESTION_CONFIDENCE) return false;
+        if (isYes(text) || isNo(text)) return false;
+        boolean inTransfer = pending.startsWith("transfer");
+        if (inTransfer && p.label().equals("transfer")) return false;
+        if (pending.equals("block") && p.label().equals("block_card")) return false;
+        if (pending.equals("unblock") && p.label().equals("unblock_card")) return false;
+        return !inTransfer || (Entities.amount(text).isEmpty() && Entities.account(text).isEmpty()
+                && bank.payeeMentionedIn(text).isEmpty());
+    }
+
+    /** What the bot says about the request it is dropping. */
+    private String droppedPending() {
+        return switch (pending) {
+            case "block" -> "OK, I've left your card active.";
+            case "unblock" -> "OK, your card stays blocked.";
+            default -> "OK, I've cancelled that transfer.";
+        };
     }
 
     /** The question the bot is waiting on, repeated after answering a side question. */
