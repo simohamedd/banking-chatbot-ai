@@ -210,4 +210,43 @@ class ChatBotTest {
         bot.reply("yes");
         assertTrue(bank.cardBlocked());
     }
+
+    @Test
+    void aNewRequestReplacesAHalfFinishedTransfer() {
+        assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
+        String r = bot.reply("actually I lost my card");
+        assertTrue(r.startsWith("OK, I've cancelled that transfer.") && r.endsWith("Shall I go ahead? (yes/no)"), r);
+        bot.reply("yes");
+        assertTrue(bank.cardBlocked());
+
+        assertTrue(bot.reply("send £20 to 12345678").contains("Send £20.00 to Savings pot?"));
+        r = bot.reply("my card was stolen");
+        assertTrue(r.startsWith("OK, I've cancelled that transfer. Your card is already blocked."), r);
+        assertTrue(bot.reply("yes").startsWith("I'm not sure I understood"));
+        assertEquals(new BigDecimal("1250.00"), bank.balance());
+    }
+
+    @Test
+    void aNewRequestReplacesAPendingCardRequest() {
+        bot.reply("I lost my card");
+        String r = bot.reply("send £20 to Yusuf");
+        assertTrue(r.startsWith("OK, I've left your card active.") && r.endsWith("Send £20.00 to Yusuf (flatmate)? (yes/no)"), r);
+        assertTrue(bot.reply("yes").contains("new balance is £1230.00"));
+        assertTrue(!bank.cardBlocked());
+
+        bot.reply("I lost my card");
+        r = bot.reply("thanks bye");
+        assertTrue(r.equals("OK, I've left your card active. Thanks for banking with us. Goodbye!"), r);
+        assertTrue(!bank.cardBlocked());
+    }
+
+    @Test
+    void transferDetailsAreStillAnswersNotNewRequests() {
+        assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
+        assertTrue(bot.reply("send it to yusuf").contains("How much would you like to send to Yusuf (flatmate)?"));
+        assertTrue(bot.reply("send 15 quid").contains("Send £15.00 to Yusuf (flatmate)?"));
+        bot.reply("I lost my card");
+        assertTrue(bot.reply("block my card").contains("Please answer yes or no"));
+        assertTrue(bot.reply("yes").startsWith("Done. Your card is blocked"));
+    }
 }
