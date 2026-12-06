@@ -94,7 +94,7 @@ class ChatBotTest {
         assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
         assertTrue(bot.reply("12345678").contains("How much"));
         assertTrue(bot.reply("£50").contains("Send £50.00 to Savings pot?"));
-        assertTrue(bot.reply("yes").contains("new balance is £1200.00"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,200.00"));
         assertEquals(new BigDecimal("1200.00"), bank.balance());
     }
 
@@ -104,14 +104,14 @@ class ChatBotTest {
         assertTrue(bot.reply("no").contains("cancelled"));
         assertEquals(new BigDecimal("1250.00"), bank.balance());
 
-        assertTrue(bot.reply("send £5000 to 87654321").contains("You only have £1250.00 available"));
+        assertTrue(bot.reply("send £5000 to 87654321").contains("You only have £1,250.00 available"));
         assertTrue(bot.reply("£20").contains("Send £20.00 to Yusuf (flatmate)?"));
     }
 
     @Test
     void asksAgainForADetailThatWontWorkAndKeepsTheRest() {
         String r = bot.reply("send £5000 to Yusuf");
-        assertTrue(r.contains("You only have £1250.00 available. How much would you like to send to Yusuf (flatmate)?"), r);
+        assertTrue(r.contains("You only have £1,250.00 available. How much would you like to send to Yusuf (flatmate)?"), r);
         r = bot.reply("£0");
         assertTrue(r.contains("more than £0. How much would you like to send"), r);
         assertTrue(bot.reply("£100").contains("Send £100.00 to Yusuf (flatmate)?"));
@@ -120,7 +120,18 @@ class ChatBotTest {
         r = bot.reply("send £20 to 10203040");
         assertTrue(r.contains("That's your own account. Who should I send it to?"), r);
         assertTrue(bot.reply("12345678").contains("Send £20.00 to Savings pot?"));
-        assertTrue(bot.reply("yes").contains("new balance is £1230.00"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,230.00"));
+    }
+
+    @Test
+    void showsLargeAmountsWithThousandsSeparators() {
+        ChatBot rich = new ChatBot(IntentClassifier.fromResource(), new Bank("10203040", new BigDecimal("25000.00")));
+        assertEquals("Your balance is £25,000.00.", rich.reply("what's my balance"));
+        assertTrue(rich.reply("send £1,500 to 12345678").contains("Send £1,500.00 to account 12345678?"));
+        assertTrue(rich.reply("yes").contains("Your new balance is £23,500.00."));
+        String r = rich.reply("show my last 1 transaction");
+        assertTrue(r.contains("Transfer to account 12345678") && r.endsWith("-£1,500.00"), r);
+        assertTrue(rich.reply("send £30,000 to 12345678").contains("You only have £23,500.00 available"));
     }
 
     @Test
@@ -150,7 +161,7 @@ class ChatBotTest {
     void aReplyCanGiveThePayeeAndTheAmountTogether() {
         assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
         assertTrue(bot.reply("£50 to Yusuf").contains("Send £50.00 to Yusuf (flatmate)?"));
-        assertTrue(bot.reply("yes").contains("new balance is £1200.00"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,200.00"));
 
         assertTrue(bot.reply("send money").contains("Who should I send it to"));
         assertTrue(bot.reply("30 quid to 12345678").contains("Send £30.00 to Savings pot?"));
@@ -174,7 +185,7 @@ class ChatBotTest {
         assertTrue(bot.reply("yusuf").contains("Please answer yes or no"));
         assertTrue(bot.reply("nathan").contains("Please answer yes or no"));
         assertEquals(new BigDecimal("1250.00"), bank.balance());
-        assertTrue(bot.reply("Yes please").contains("new balance is £1230.00"));
+        assertTrue(bot.reply("Yes please").contains("new balance is £1,230.00"));
     }
 
     @Test
@@ -200,10 +211,10 @@ class ChatBotTest {
     void answersAQuickQuestionWithoutLosingTheTransfer() {
         assertTrue(bot.reply("send £20 to 12345678").contains("Send £20.00 to Savings pot?"));
         String r = bot.reply("your balance first?");
-        assertTrue(r.contains("Your balance is £1250.00."), r);
+        assertTrue(r.contains("Your balance is £1,250.00."), r);
         assertTrue(r.endsWith("Send £20.00 to Savings pot? (yes/no)"), r);
         assertEquals(new BigDecimal("1250.00"), bank.balance());
-        assertTrue(bot.reply("yes").contains("new balance is £1230.00"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,230.00"));
 
         assertTrue(bot.reply("I want to send some money").contains("Who should I send it to"));
         r = bot.reply("when do you open?");
@@ -244,7 +255,7 @@ class ChatBotTest {
         bot.reply("I lost my card");
         String r = bot.reply("send £20 to Yusuf");
         assertTrue(r.startsWith("OK, I've left your card active.") && r.endsWith("Send £20.00 to Yusuf (flatmate)? (yes/no)"), r);
-        assertTrue(bot.reply("yes").contains("new balance is £1230.00"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,230.00"));
         assertTrue(!bank.cardBlocked());
 
         bot.reply("I lost my card");

@@ -86,7 +86,7 @@ public class ChatBot {
     /** Answers a question that only reads information, so it is safe to answer mid-conversation. */
     private String answer(String intent, String text) {
         return switch (intent) {
-            case "balance" -> "Your balance is £" + bank.balance() + ".";
+            case "balance" -> "Your balance is " + Money.format(bank.balance()) + ".";
             case "transactions" -> transactions(text);
             case "hours" -> "Branches are open Monday to Friday 9am to 5pm, and Saturday 9am to 1pm. They're closed on Sundays.";
             default -> throw new IllegalArgumentException(intent);
@@ -105,8 +105,8 @@ public class ChatBot {
         if (asked.isPresent() && asked.get() > MAX_TRANSACTIONS)
             heading = "I can show up to " + MAX_TRANSACTIONS + " at a time. " + heading;
         return heading + "\n" + list.stream()
-                .map(t -> String.format("  %-7s %-22s %s£%s", t.date().format(DAY), t.description(),
-                        t.amount().signum() < 0 ? "-" : "+", t.amount().abs()))
+                .map(t -> String.format("  %-7s %-22s %s%s", t.date().format(DAY), t.description(),
+                        t.amount().signum() < 0 ? "-" : "+", Money.format(t.amount().abs())))
                 .collect(Collectors.joining("\n"));
     }
 
@@ -154,7 +154,7 @@ public class ChatBot {
             case "transfer" -> toAccount == null
                     ? "Who should I send it to? Give a saved payee's name or an 8-digit account number."
                     : "How much would you like to send to " + bank.payeeName(toAccount) + "?";
-            case "transfer-confirm" -> "Send £" + amount + " to " + bank.payeeName(toAccount) + "? (yes/no)";
+            case "transfer-confirm" -> "Send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "? (yes/no)";
             default -> "";
         };
     }
@@ -180,7 +180,7 @@ public class ChatBot {
         if (toAccount == null) return problem + "Who should I send it to? Give a saved payee's name or an 8-digit account number.";
         if (amount == null) return problem + "How much would you like to send to " + bank.payeeName(toAccount) + "?";
         pending = "transfer-confirm";
-        return "Send £" + amount + " to " + bank.payeeName(toAccount) + "? (yes/no)";
+        return "Send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "? (yes/no)";
     }
 
     private String continuePending(String text) {
@@ -208,7 +208,8 @@ public class ChatBot {
                 if (yes) {
                     try {
                         bank.transfer(toAccount, amount);
-                        String done = "Sent £" + amount + " to " + bank.payeeName(toAccount) + ". Your new balance is £" + bank.balance() + ".";
+                        String done = "Sent " + Money.format(amount) + " to " + bank.payeeName(toAccount)
+                                + ". Your new balance is " + Money.format(bank.balance()) + ".";
                         clear();
                         return done;
                     } catch (IllegalArgumentException e) {
@@ -217,7 +218,7 @@ public class ChatBot {
                     }
                 }
                 if (no) { clear(); return "OK, I've cancelled that transfer."; }
-                return "Please answer yes or no: send £" + amount + " to " + bank.payeeName(toAccount) + "?";
+                return "Please answer yes or no: send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "?";
             }
             default -> { clear(); return null; }
         }
