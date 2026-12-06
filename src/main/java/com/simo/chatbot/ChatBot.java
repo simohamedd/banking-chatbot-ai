@@ -205,6 +205,12 @@ public class ChatBot {
                 return nextTransferQuestion();
             }
             case "transfer-confirm" -> {
+                // A different amount or recipient corrects the transfer ("make it £30", "no, send it to Yusuf"),
+                // even after a yes, so "yes but make it £30" never sends the old amount.
+                if (changesTransfer(text)) {
+                    pending = "transfer";
+                    return nextTransferQuestion();
+                }
                 if (yes) {
                     try {
                         bank.transfer(toAccount, amount);
@@ -222,6 +228,19 @@ public class ChatBot {
             }
             default -> { clear(); return null; }
         }
+    }
+
+    /**
+     * Takes any amount or recipient in the reply that differs from the pending transfer, and says whether
+     * anything changed. Repeating the same details ("yes, £20 to Yusuf") changes nothing.
+     */
+    private boolean changesTransfer(String text) {
+        String newTo = Entities.account(text).or(() -> bank.payeeMentionedIn(text)).orElse(null);
+        BigDecimal newAmount = Entities.amount(text).orElse(null);
+        boolean changed = false;
+        if (newTo != null && !newTo.equals(toAccount)) { toAccount = newTo; changed = true; }
+        if (newAmount != null && newAmount.compareTo(amount) != 0) { amount = newAmount; changed = true; }
+        return changed;
     }
 
     static boolean isYes(String text) {

@@ -135,6 +135,41 @@ class ChatBotTest {
     }
 
     @Test
+    void theAmountOrPayeeCanBeChangedAtTheConfirmationStep() {
+        assertTrue(bot.reply("send £20 to 12345678").contains("Send £20.00 to Savings pot?"));
+        assertTrue(bot.reply("make it £30").contains("Send £30.00 to Savings pot?"));
+        assertTrue(bot.reply("actually send it to Yusuf").contains("Send £30.00 to Yusuf (flatmate)?"));
+        assertTrue(bot.reply("no, £25 to 12345678").contains("Send £25.00 to Savings pot?"));
+        assertEquals(new BigDecimal("1250.00"), bank.balance());
+        assertTrue(bot.reply("yes").contains("Sent £25.00 to Savings pot"));
+        assertEquals(new BigDecimal("1225.00"), bank.balance());
+    }
+
+    @Test
+    void aYesWithADifferentAmountAsksAgainInsteadOfSending() {
+        bot.reply("send £20 to Yusuf");
+        assertTrue(bot.reply("yes but make it £40").contains("Send £40.00 to Yusuf (flatmate)?"));
+        assertEquals(new BigDecimal("1250.00"), bank.balance());
+        assertTrue(bot.reply("yes, £40 to Yusuf").contains("Sent £40.00 to Yusuf (flatmate)"));
+        assertEquals(new BigDecimal("1210.00"), bank.balance());
+
+        bot.reply("send £20 to Yusuf");
+        assertTrue(bot.reply("no, don't send £20 to Yusuf").contains("cancelled"));
+        assertEquals(new BigDecimal("1210.00"), bank.balance());
+    }
+
+    @Test
+    void aCorrectionAtTheConfirmationStepIsStillChecked() {
+        bot.reply("send £20 to Yusuf");
+        String r = bot.reply("make it £5000");
+        assertTrue(r.contains("You only have") && r.endsWith("How much would you like to send to Yusuf (flatmate)?"), r);
+        assertTrue(bot.reply("£50").contains("Send £50.00 to Yusuf (flatmate)?"));
+        r = bot.reply("send it to 10203040 instead");
+        assertTrue(r.contains("That's your own account. Who should I send it to?"), r);
+        assertTrue(bot.reply("savings").contains("Send £50.00 to Savings pot?"));
+    }
+
+    @Test
     void blocksCardOnlyAfterConfirmation() {
         assertTrue(bot.reply("I lost my card").contains("Shall I go ahead"));
         assertTrue(!bank.cardBlocked());
@@ -182,7 +217,8 @@ class ChatBotTest {
     @Test
     void onlyAWholeWordYesConfirmsATransfer() {
         assertTrue(bot.reply("send £20 to 12345678").contains("Send £20.00 to Savings pot?"));
-        assertTrue(bot.reply("yusuf").contains("Please answer yes or no"));
+        // "yusuf" is not a yes; it names a saved payee, so the bot asks to confirm the new recipient instead.
+        assertTrue(bot.reply("yusuf").contains("Send £20.00 to Yusuf (flatmate)? (yes/no)"));
         assertTrue(bot.reply("nathan").contains("Please answer yes or no"));
         assertEquals(new BigDecimal("1250.00"), bank.balance());
         assertTrue(bot.reply("Yes please").contains("new balance is £1,230.00"));
