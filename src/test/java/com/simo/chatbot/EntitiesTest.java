@@ -59,6 +59,6 @@ class EntitiesTest {
     void transferConfirmsTheFullGroupedAmount() {
         ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
         String reply = bot.reply("send £1,000 to Yusuf");
-        assertTrue(reply.contains("Send £1000.00 to Yusuf (flatmate)?"), reply);
+        assertTrue(reply.contains("Send £1,000.00 to Yusuf (flatmate)?"), reply);
     }
 }

@@ -77,7 +77,7 @@ public class Bank {
     /** Why this amount can't be sent, or empty if it's fine. */
     public Optional<String> amountProblem(BigDecimal amount) {
         if (amount.signum() <= 0) return Optional.of("The amount needs to be more than £0");
-        if (amount.compareTo(balance) > 0) return Optional.of("You only have £" + balance + " available");
+        if (amount.compareTo(balance) > 0) return Optional.of("You only have " + Money.format(balance) + " available");
         return Optional.empty();
     }
 
