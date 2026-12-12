@@ -61,4 +61,22 @@ class EntitiesTest {
         String reply = bot.reply("send £1,000 to Yusuf");
         assertTrue(reply.contains("Send £1,000.00 to Yusuf (flatmate)?"), reply);
     }
+
+    @Test
+    void readsAmountsGivenInPence() {
+        assertEquals(money("0.50"), Entities.amount("send 50p to Yusuf"));
+        assertEquals(money("0.75"), Entities.amount("pay 75 pence to 12345678"));
+        assertEquals(money("0.05"), Entities.amount("5p"));
+        assertEquals(money("0.99"), Entities.amount("99 P please"));
+        assertEquals(money("1.20"), Entities.amount("120p"));
+        assertEquals(money("20.00"), Entities.amount("£20 to my pot"));
+        assertEquals(Optional.empty(), Entities.amount("1234p"));
+    }
+
+    @Test
+    void transferInPenceIsConfirmedInPounds() {
+        ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
+        String reply = bot.reply("send 50p to Yusuf");
+        assertTrue(reply.contains("Send £0.50 to Yusuf (flatmate)?"), reply);
+    }
 }

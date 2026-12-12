@@ -15,6 +15,7 @@ public final class Entities {
     private static final Pattern AMOUNT = Pattern.compile(
             "£\\s?((?:" + GROUPED + "|\\d+)" + PENCE + ")"
             + "|\\b((?:" + GROUPED + "|\\d+)" + PENCE + ")\\s?(?:pounds?|quid|gbp)\\b"
+            + "|\\b(\\d{1,3})\\s?(?:p|pence)\\b"
             + "|\\b((?:" + GROUPED + "|\\d{1,6})" + PENCE + ")\\b",
             Pattern.CASE_INSENSITIVE);
 
@@ -34,12 +35,13 @@ public final class Entities {
 
     /**
      * The first amount in the message that isn't an 8-digit account number. Thousands separators are
-     * understood ("£1,250.50" is 1250.50); a comma followed by a space ("20, 30") still separates two numbers.
+     * understood ("£1,250.50" is 1250.50), and pence are read as pounds ("50p" is 0.50); a comma followed by a space ("20, 30") still separates two numbers.
      */
     public static Optional<BigDecimal> amount(String text) {
         Matcher m = AMOUNT.matcher(text);
         while (m.find()) {
-            String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            if (m.group(3) != null) return Optional.of(new BigDecimal(m.group(3)).movePointLeft(2));
+            String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(4);
             if (v.length() == 8 && !v.contains(".") && !v.contains(",")) continue;
             return Optional.of(new BigDecimal(v.replace(",", "")).setScale(2, java.math.RoundingMode.HALF_UP));
         }
