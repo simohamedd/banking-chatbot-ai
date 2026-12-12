@@ -15,7 +15,7 @@ public class ChatBot {
     private static final double MIN_CONFIDENCE = 0.25;
     // A side question asked mid-conversation has to be a clearer match, so a stray reply isn't mistaken for one.
     private static final double SIDE_QUESTION_CONFIDENCE = 0.4;
-    private static final java.util.Set<String> SIDE_QUESTIONS = java.util.Set.of("balance", "transactions", "hours");
+    private static final java.util.Set<String> SIDE_QUESTIONS = java.util.Set.of("balance", "transactions", "hours", "payees");
     // Requests that replace whatever the bot was waiting on, like "I lost my card" in the middle of a transfer.
     private static final java.util.Set<String> NEW_REQUESTS = java.util.Set.of("transfer", "block_card", "unblock_card", "goodbye");
     private static final int DEFAULT_TRANSACTIONS = 5;
@@ -58,7 +58,7 @@ public class ChatBot {
 
         if (p.confidence() < MIN_CONFIDENCE) {
             return "I'm not sure I understood. I can check your balance, show recent transactions, "
-                    + "make a transfer, block or unblock a card, or tell you branch opening hours.";
+                    + "make a transfer, list your saved payees, block or unblock a card, or tell you branch opening hours.";
         }
         return respond(p.label(), text);
     }
@@ -67,7 +67,7 @@ public class ChatBot {
         return switch (intent) {
             case "greeting" -> "Hello! How can I help with your account today?";
             case "goodbye" -> "Thanks for banking with us. Goodbye!";
-            case "balance", "transactions", "hours" -> answer(intent, text);
+            case "balance", "transactions", "hours", "payees" -> answer(intent, text);
             case "block_card" -> {
                 if (bank.cardBlocked()) yield "Your card is already blocked.";
                 pending = "block";
@@ -89,6 +89,7 @@ public class ChatBot {
             case "balance" -> "Your balance is " + Money.format(bank.balance()) + ".";
             case "transactions" -> transactions(text);
             case "hours" -> "Branches are open Monday to Friday 9am to 5pm, and Saturday 9am to 1pm. They're closed on Sundays.";
+            case "payees" -> payees();
             default -> throw new IllegalArgumentException(intent);
         };
     }
@@ -107,6 +108,15 @@ public class ChatBot {
         return heading + "\n" + list.stream()
                 .map(t -> String.format("  %-7s %-22s %s%s", t.date().format(DAY), t.description(),
                         t.amount().signum() < 0 ? "-" : "+", Money.format(t.amount().abs())))
+                .collect(Collectors.joining("\n"));
+    }
+
+    /** Lists saved payees with their account numbers, so the customer knows who they can pay by name. */
+    private String payees() {
+        var saved = bank.payees();
+        if (saved.isEmpty()) return "You don't have any saved payees yet. You can still send money to any 8-digit account number.";
+        return "Your saved payees:\n" + saved.entrySet().stream()
+                .map(e -> "  " + e.getValue() + " (" + e.getKey() + ")")
                 .collect(Collectors.joining("\n"));
     }
 

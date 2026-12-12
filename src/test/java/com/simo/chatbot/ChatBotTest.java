@@ -309,4 +309,24 @@ class ChatBotTest {
         assertTrue(bot.reply("block my card").contains("Please answer yes or no"));
         assertTrue(bot.reply("yes").startsWith("Done. Your card is blocked"));
     }
+
+    @Test
+    void listsSavedPayees() {
+        for (String q : List.of("who are my payees?", "show my saved payees", "who can I pay?")) {
+            String r = bot.reply(q);
+            assertEquals("Your saved payees:\n  Savings pot (12345678)\n  Yusuf (flatmate) (87654321)", r, q);
+        }
+        ChatBot fresh = new ChatBot(IntentClassifier.fromResource(), new Bank("10203040", new BigDecimal("0.00")));
+        assertTrue(fresh.reply("list my payees").startsWith("You don't have any saved payees yet."));
+    }
+
+    @Test
+    void listsPayeesWithoutLosingTheTransfer() {
+        assertTrue(bot.reply("I want to send £25").contains("Who should I send it to"));
+        String r = bot.reply("who are my payees?");
+        assertTrue(r.startsWith("Your saved payees:") && r.contains("Yusuf (flatmate) (87654321)"), r);
+        assertTrue(r.endsWith("8-digit account number."), r);
+        assertTrue(bot.reply("Yusuf").contains("Send £25.00 to Yusuf (flatmate)?"));
+        assertTrue(bot.reply("yes").contains("new balance is £1,225.00"));
+    }
 }

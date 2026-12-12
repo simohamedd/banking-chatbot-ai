@@ -102,3 +102,12 @@ unblock_card	turn my card back on
 unblock_card	reactivate my debit card
 unblock_card	my card turned up
 unblock_card	unfreeze card
+payees	who are my payees
+payees	show my saved payees
+payees	list my payees
+payees	which payees have i saved
+payees	saved recipients
+payees	who is on my payee list
+payees	payees
+payees	who can i pay
+payees	show the people i can pay
