@@ -44,6 +44,9 @@ public class Bank {
     public String ownAccount() { return ownAccount; }
     public String payeeName(String account) { return payees.getOrDefault(account, "account " + account); }
 
+    /** Saved payees as account number to name, in the order they were added. */
+    public Map<String, String> payees() { return Collections.unmodifiableMap(payees); }
+
     /** Finds a saved payee whose name appears in the message, for example "Yusuf" in "send £20 to yusuf". */
     public Optional<String> payeeMentionedIn(String text) {
         String lower = " " + text.toLowerCase(Locale.UK).replaceAll("[^a-z0-9]+", " ") + " ";
