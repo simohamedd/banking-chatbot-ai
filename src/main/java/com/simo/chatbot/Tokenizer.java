@@ -19,7 +19,7 @@ public final class Tokenizer {
         List<String> out = new ArrayList<>();
         for (String raw : text.toLowerCase(Locale.UK).split("[^a-z0-9£]+")) {
             if (raw.isEmpty() || STOP.contains(raw)) continue;
-            if (raw.matches("£?\\d+(\\.\\d+)?")) { out.add("<num>"); continue; }
+            if (raw.matches("£?\\d+(\\.\\d+)?k?")) { out.add("<num>"); continue; }
             out.add(stem(raw));
         }
         return out;
