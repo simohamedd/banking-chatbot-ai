@@ -262,6 +262,21 @@ class ChatBotTest {
     }
 
     @Test
+    void askingForSomeTransactionsMidTransferIsNotAnAmount() {
+        assertTrue(bot.reply("send money to Yusuf").contains("How much would you like to send to Yusuf (flatmate)?"));
+        String r = bot.reply("show my last 3 transactions");
+        assertTrue(r.startsWith("Your last 3 transactions:"), r);
+        assertTrue(r.endsWith("How much would you like to send to Yusuf (flatmate)?"), r);
+
+        assertTrue(bot.reply("£20").contains("Send £20.00 to Yusuf (flatmate)?"));
+        r = bot.reply("what were my last 2 payments?");
+        assertTrue(r.startsWith("Your last 2 transactions:"), r);
+        assertTrue(r.endsWith("Send £20.00 to Yusuf (flatmate)? (yes/no)"), r);
+        assertTrue(bot.reply("yes").contains("Sent £20.00 to Yusuf (flatmate)"));
+        assertEquals(new BigDecimal("1230.00"), bank.balance());
+    }
+
+    @Test
     void aQuickQuestionKeepsACardRequestPending() {
         bot.reply("I lost my card");
         String r = bot.reply("what's my balance");

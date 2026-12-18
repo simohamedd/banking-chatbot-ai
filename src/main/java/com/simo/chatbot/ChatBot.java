@@ -127,8 +127,10 @@ public class ChatBot {
     private boolean isSideQuestion(String text, NaiveBayes.Prediction p) {
         if (!SIDE_QUESTIONS.contains(p.label()) || p.confidence() < SIDE_QUESTION_CONFIDENCE) return false;
         if (isYes(text) || isNo(text)) return false;
-        return Entities.amount(text).isEmpty() && Entities.account(text).isEmpty()
-                && bank.payeeMentionedIn(text).isEmpty();
+        // "show my last 3 transactions" asks for three transactions, it doesn't give a £3 amount.
+        String rest = p.label().equals("transactions") ? Entities.withoutTransactionCount(text) : text;
+        return Entities.amount(rest).isEmpty() && Entities.account(rest).isEmpty()
+                && bank.payeeMentionedIn(rest).isEmpty();
     }
 
     /**

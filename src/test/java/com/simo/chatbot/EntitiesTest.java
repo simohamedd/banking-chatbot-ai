@@ -56,6 +56,13 @@ class EntitiesTest {
     }
 
     @Test
+    void removesTheTransactionCountSoItIsNotReadAsAnAmount() {
+        assertEquals(Optional.empty(), Entities.amount(Entities.withoutTransactionCount("show my last 3 transactions")));
+        assertEquals(Optional.empty(), Entities.amount(Entities.withoutTransactionCount("my 10 most recent payments")));
+        assertEquals(money("20.00"), Entities.amount(Entities.withoutTransactionCount("£20, and my last 4 payments")));
+    }
+
+    @Test
     void transferConfirmsTheFullGroupedAmount() {
         ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
         String reply = bot.reply("send £1,000 to Yusuf");
