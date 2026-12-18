@@ -63,6 +63,15 @@ class EntitiesTest {
     }
 
     @Test
+    void transferUsesTheWholeKAmount() {
+        ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
+        String reply = bot.reply("send £1.5k to Yusuf");
+        assertTrue(reply.contains("You only have £1,250.00 available"), reply);
+        reply = bot.reply("1k");
+        assertTrue(reply.contains("Send £1,000.00 to Yusuf (flatmate)?"), reply);
+    }
+
+    @Test
     void readsAmountsGivenInPence() {
         assertEquals(money("0.50"), Entities.amount("send 50p to Yusuf"));
         assertEquals(money("0.75"), Entities.amount("pay 75 pence to 12345678"));
@@ -78,5 +87,17 @@ class EntitiesTest {
         ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
         String reply = bot.reply("send 50p to Yusuf");
         assertTrue(reply.contains("Send £0.50 to Yusuf (flatmate)?"), reply);
+    }
+
+    @Test
+    void readsKAsThousands() {
+        assertEquals(money("1500.00"), Entities.amount("send £1.5k to Yusuf"));
+        assertEquals(money("2000.00"), Entities.amount("pay 2k to 12345678"));
+        assertEquals(money("3000.00"), Entities.amount("3K quid"));
+        assertEquals(money("2500.00"), Entities.amount("2.5k pounds"));
+        assertEquals(money("1000.00"), Entities.amount("£1k"));
+        // A k that starts another word is not shorthand.
+        assertEquals(money("5.00"), Entities.amount("£5kg of rice"));
+        assertEquals(Optional.of("12345678"), Entities.account("send 1k to 12345678"));
     }
 }

@@ -12,11 +12,13 @@ public final class Entities {
     /** Digits grouped in thousands with commas ("1,000", "12,500"), not followed by another digit. */
     private static final String GROUPED = "\\d{1,3}(?:,\\d{3})+(?!\\d)";
     private static final String PENCE = "(?:\\.\\d{1,2})?";
+    /** Shorthand for thousands, as in "£2k" or "1.5k". */
+    private static final String THOUSANDS = "(k\\b)?";
     private static final Pattern AMOUNT = Pattern.compile(
-            "£\\s?((?:" + GROUPED + "|\\d+)" + PENCE + ")"
-            + "|\\b((?:" + GROUPED + "|\\d+)" + PENCE + ")\\s?(?:pounds?|quid|gbp)\\b"
+            "£\\s?((?:" + GROUPED + "|\\d+)" + PENCE + ")" + THOUSANDS
+            + "|\\b((?:" + GROUPED + "|\\d+)" + PENCE + ")" + THOUSANDS + "\\s?(?:pounds?|quid|gbp)\\b"
             + "|\\b(\\d{1,3})\\s?(?:p|pence)\\b"
-            + "|\\b((?:" + GROUPED + "|\\d{1,6})" + PENCE + ")\\b",
+            + "|\\b((?:" + GROUPED + "|\\d{1,6})" + PENCE + ")" + THOUSANDS + "\\b",
             Pattern.CASE_INSENSITIVE);
 
     /** "last 3 transactions", "my 10 most recent payments", "past 4 purchases". */
@@ -35,15 +37,20 @@ public final class Entities {
 
     /**
      * The first amount in the message that isn't an 8-digit account number. Thousands separators are
-     * understood ("£1,250.50" is 1250.50), and pence are read as pounds ("50p" is 0.50); a comma followed by a space ("20, 30") still separates two numbers.
+     * understood ("£1,250.50" is 1250.50), as is "k" for thousands ("£1.5k" is 1500), and pence are read as
+     * pounds ("50p" is 0.50); a comma followed by a space ("20, 30") still separates two numbers.
      */
     public static Optional<BigDecimal> amount(String text) {
         Matcher m = AMOUNT.matcher(text);
         while (m.find()) {
-            if (m.group(3) != null) return Optional.of(new BigDecimal(m.group(3)).movePointLeft(2));
-            String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(4);
-            if (v.length() == 8 && !v.contains(".") && !v.contains(",")) continue;
-            return Optional.of(new BigDecimal(v.replace(",", "")).setScale(2, java.math.RoundingMode.HALF_UP));
+            if (m.group(5) != null) return Optional.of(new BigDecimal(m.group(5)).movePointLeft(2));
+            int g = m.group(1) != null ? 1 : m.group(3) != null ? 3 : 6;
+            String v = m.group(g);
+            boolean thousands = m.group(g + 1) != null;
+            if (!thousands && v.length() == 8 && !v.contains(".") && !v.contains(",")) continue;
+            BigDecimal pounds = new BigDecimal(v.replace(",", ""));
+            if (thousands) pounds = pounds.movePointRight(3);
+            return Optional.of(pounds.setScale(2, java.math.RoundingMode.HALF_UP));
         }
         return Optional.empty();
     }
