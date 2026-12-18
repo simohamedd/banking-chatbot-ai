@@ -55,4 +55,12 @@ public final class Entities {
         int n = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2));
         return n > 0 ? Optional.of(n) : Optional.empty();
     }
+
+    /**
+     * The message with any "last 3 transactions" style count taken out, so the count isn't mistaken for an
+     * amount of money.
+     */
+    public static String withoutTransactionCount(String text) {
+        return COUNT.matcher(text).replaceAll(" ");
+    }
 }
