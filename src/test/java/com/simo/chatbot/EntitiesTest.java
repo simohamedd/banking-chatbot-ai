@@ -107,4 +107,28 @@ class EntitiesTest {
         assertEquals(money("5.00"), Entities.amount("£5kg of rice"));
         assertEquals(Optional.of("12345678"), Entities.account("send 1k to 12345678"));
     }
+
+    @Test
+    void keepsFractionsOfAPennyInsteadOfRoundingThemAway() {
+        assertEquals(money("20.555"), Entities.amount("send £20.555 to Yusuf"));
+        assertEquals(money("20.555"), Entities.amount("pay 20.555 to 12345678"));
+        assertEquals(money("0.005"), Entities.amount("0.005 pounds"));
+        assertEquals(money("1234.567"), Entities.amount("£1.234567k"));
+        // Trailing zeros are still whole pennies.
+        assertEquals(money("20.50"), Entities.amount("£20.500"));
+        assertEquals(money("20.50"), Entities.amount("£20.5"));
+        assertEquals(money("1234.50"), Entities.amount("1.2345k quid"));
+    }
+
+    @Test
+    void transferOfAFractionOfAPennyIsAskedAgain() {
+        Bank bank = Bank.demo();
+        ChatBot bot = new ChatBot(IntentClassifier.fromResource(), bank);
+        String reply = bot.reply("send £20.555 to Yusuf");
+        assertTrue(reply.contains("use at most two decimal places. How much would you like to send to Yusuf (flatmate)?"), reply);
+        reply = bot.reply("£20.55");
+        assertTrue(reply.contains("Send £20.55 to Yusuf (flatmate)?"), reply);
+        bot.reply("yes");
+        assertEquals(new BigDecimal("1229.45"), bank.balance());
+    }
 }
