@@ -166,7 +166,7 @@ public class ChatBot {
             case "transfer" -> toAccount == null
                     ? "Who should I send it to? Give a saved payee's name or an 8-digit account number."
                     : "How much would you like to send to " + bank.payeeName(toAccount) + "?";
-            case "transfer-confirm" -> "Send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "? (yes/no)";
+            case "transfer-confirm" -> confirmQuestion();
             default -> "";
         };
     }
@@ -192,7 +192,18 @@ public class ChatBot {
         if (toAccount == null) return problem + "Who should I send it to? Give a saved payee's name or an 8-digit account number.";
         if (amount == null) return problem + "How much would you like to send to " + bank.payeeName(toAccount) + "?";
         pending = "transfer-confirm";
-        return "Send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "? (yes/no)";
+        return confirmQuestion();
+    }
+
+    /**
+     * Asks to confirm the transfer. Money sent to a mistyped account number is hard to get back, so an
+     * account that isn't a saved payee gets a reminder to check it first.
+     */
+    private String confirmQuestion() {
+        String question = "Send " + Money.format(amount) + " to " + bank.payeeName(toAccount) + "?";
+        if (!bank.isSavedPayee(toAccount))
+            question += " That account isn't one of your saved payees, so please check the number is right.";
+        return question + " (yes/no)";
     }
 
     private String continuePending(String text) {
