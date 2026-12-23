@@ -1,6 +1,7 @@
 package com.simo.chatbot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -343,5 +344,22 @@ class ChatBotTest {
         assertTrue(r.endsWith("8-digit account number."), r);
         assertTrue(bot.reply("Yusuf").contains("Send £25.00 to Yusuf (flatmate)?"));
         assertTrue(bot.reply("yes").contains("new balance is £1,225.00"));
+    }
+
+    @Test
+    void warnsBeforeSendingToAnAccountThatIsNotASavedPayee() {
+        String r = bot.reply("send £20 to 11112222");
+        assertEquals("Send £20.00 to account 11112222? That account isn't one of your saved payees, "
+                + "so please check the number is right. (yes/no)", r);
+        // The reminder comes back when the question is repeated after a side question.
+        r = bot.reply("what's my balance?");
+        assertTrue(r.endsWith("isn't one of your saved payees, so please check the number is right. (yes/no)"), r);
+        assertTrue(bot.reply("yes").contains("Sent £20.00 to account 11112222"));
+
+        // Saved payees, by name or by number, are confirmed without the reminder.
+        r = bot.reply("send £10 to 87654321");
+        assertEquals("Send £10.00 to Yusuf (flatmate)? (yes/no)", r);
+        assertTrue(bank.isSavedPayee("87654321"));
+        assertFalse(bank.isSavedPayee("11112222"));
     }
 }

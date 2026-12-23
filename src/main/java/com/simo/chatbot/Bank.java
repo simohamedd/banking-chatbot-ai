@@ -44,6 +44,9 @@ public class Bank {
     public String ownAccount() { return ownAccount; }
     public String payeeName(String account) { return payees.getOrDefault(account, "account " + account); }
 
+    /** True when the account number belongs to one of the saved payees. */
+    public boolean isSavedPayee(String account) { return payees.containsKey(account); }
+
     /** Saved payees as account number to name, in the order they were added. */
     public Map<String, String> payees() { return Collections.unmodifiableMap(payees); }
 
