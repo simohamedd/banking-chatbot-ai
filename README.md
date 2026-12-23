@@ -6,7 +6,7 @@ A banking assistant you chat with in the terminal. It understands what you're as
 
 ## What it can do
 - Tell you your balance and recent transactions (the last five, or as many as you ask for: "show my last 10 payments", up to 20)
-- Make a transfer, asking for the account or amount if you left them out, and checking the amount and recipient as soon as it has them, and confirming before money moves (amounts like `£1,250.50` are read in full)
+- Make a transfer, asking for the account or amount if you left them out, and checking the amount and recipient as soon as it has them, and confirming before money moves (amounts like `£1,250.50` are read in full, and an amount below a penny like `£20.555` is asked for again rather than rounded)
 - List your saved payees and their account numbers ("who are my payees?"), even in the middle of a transfer
 - Block a lost or stolen card, and unblock it if it turns up, each after you confirm
 - Give branch opening hours, and say hello and goodbye

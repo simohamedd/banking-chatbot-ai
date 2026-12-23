@@ -11,7 +11,11 @@ public final class Entities {
     private static final Pattern ACCOUNT = Pattern.compile("\\b(\\d{8})\\b");
     /** Digits grouped in thousands with commas ("1,000", "12,500"), not followed by another digit. */
     private static final String GROUPED = "\\d{1,3}(?:,\\d{3})+(?!\\d)";
-    private static final String PENCE = "(?:\\.\\d{1,2})?";
+    /**
+     * Any number of decimals is read, so "£20.555" isn't taken as £20.55 (or "20.555" as £20); the bank then
+     * refuses the fraction of a penny instead of quietly sending a different amount.
+     */
+    private static final String PENCE = "(?:\\.\\d+)?";
     /** Shorthand for thousands, as in "£2k" or "1.5k". */
     private static final String THOUSANDS = "(k\\b)?";
     private static final Pattern AMOUNT = Pattern.compile(
@@ -38,7 +42,8 @@ public final class Entities {
     /**
      * The first amount in the message that isn't an 8-digit account number. Thousands separators are
      * understood ("£1,250.50" is 1250.50), as is "k" for thousands ("£1.5k" is 1500), and pence are read as
-     * pounds ("50p" is 0.50); a comma followed by a space ("20, 30") still separates two numbers.
+     * pounds ("50p" is 0.50); a comma followed by a space ("20, 30") still separates two numbers. An amount
+     * that goes below a penny ("£20.555") is returned exactly as given, not rounded.
      */
     public static Optional<BigDecimal> amount(String text) {
         Matcher m = AMOUNT.matcher(text);
@@ -50,7 +55,9 @@ public final class Entities {
             if (!thousands && v.length() == 8 && !v.contains(".") && !v.contains(",")) continue;
             BigDecimal pounds = new BigDecimal(v.replace(",", ""));
             if (thousands) pounds = pounds.movePointRight(3);
-            return Optional.of(pounds.setScale(2, java.math.RoundingMode.HALF_UP));
+            // Keep a fraction of a penny as it was typed, so it can be refused rather than rounded away.
+            if (pounds.stripTrailingZeros().scale() > 2) return Optional.of(pounds);
+            return Optional.of(pounds.setScale(2, java.math.RoundingMode.UNNECESSARY));
         }
         return Optional.empty();
     }
