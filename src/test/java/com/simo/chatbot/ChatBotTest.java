@@ -78,6 +78,19 @@ class ChatBotTest {
     }
 
     @Test
+    void transactionAmountsLineUpWhenADescriptionIsLong() {
+        bot.reply("send £20 to 99887766");
+        bot.reply("yes");
+        String[] rows = bot.reply("show my transactions").split("\n");
+        assertTrue(rows[1].contains("Transfer to account 99887766  -£20.00"), rows[1]);
+        int column = rows[1].indexOf("-£");
+        for (int i = 2; i < rows.length; i++) {
+            int sign = Math.max(rows[i].indexOf("-£"), rows[i].indexOf("+£"));
+            assertEquals(column, sign, rows[i]);
+        }
+    }
+
+    @Test
     void listsTodaysTransfersNewestFirst() {
         bank.transfer("12345678", new BigDecimal("1.00"));
         bank.transfer("87654321", new BigDecimal("2.00"));
