@@ -105,8 +105,12 @@ public class ChatBot {
                 : "Your last " + list.size() + " transactions:";
         if (asked.isPresent() && asked.get() > MAX_TRANSACTIONS)
             heading = "I can show up to " + MAX_TRANSACTIONS + " at a time. " + heading;
+        // Size the description column to the longest one shown, so long ones like "Transfer to Yusuf (flatmate)"
+        // don't push their amount out of line with the rest.
+        int width = list.stream().mapToInt(t -> t.description().length()).max().orElse(0);
+        String row = "  %-7s %-" + width + "s  %s%s";
         return heading + "\n" + list.stream()
-                .map(t -> String.format("  %-7s %-22s %s%s", t.date().format(DAY), t.description(),
+                .map(t -> String.format(row, t.date().format(DAY), t.description(),
                         t.amount().signum() < 0 ? "-" : "+", Money.format(t.amount().abs())))
                 .collect(Collectors.joining("\n"));
     }
