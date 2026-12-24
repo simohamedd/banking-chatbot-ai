@@ -9,6 +9,13 @@ import java.util.regex.Pattern;
 public final class Entities {
 
     private static final Pattern ACCOUNT = Pattern.compile("\\b(\\d{8})\\b");
+    /**
+     * A run of 7 or 9 to 12 digits that isn't written as money: most likely an account number with a digit
+     * missing or one too many. Six digits or fewer are read as an amount instead.
+     */
+    private static final Pattern NEAR_ACCOUNT = Pattern.compile(
+            "(?<![£\\d.,])\\b(\\d{7}|\\d{9,12})\\b(?![.,]\\d)(?!\\s?(?:pounds?|quid|gbp|p|pence|k)\\b)",
+            Pattern.CASE_INSENSITIVE);
     /** Digits grouped in thousands with commas ("1,000", "12,500"), not followed by another digit. */
     private static final String GROUPED = "\\d{1,3}(?:,\\d{3})+(?!\\d)";
     /**
@@ -36,6 +43,15 @@ public final class Entities {
 
     public static Optional<String> account(String text) {
         Matcher m = ACCOUNT.matcher(text);
+        return m.find() ? Optional.of(m.group(1)) : Optional.empty();
+    }
+
+    /**
+     * A number in the message that looks like a mistyped account number (7 or 9 to 12 digits), so the bot can
+     * say what's wrong with it instead of ignoring it.
+     */
+    public static Optional<String> wrongLengthAccount(String text) {
+        Matcher m = NEAR_ACCOUNT.matcher(text);
         return m.find() ? Optional.of(m.group(1)) : Optional.empty();
     }
 
