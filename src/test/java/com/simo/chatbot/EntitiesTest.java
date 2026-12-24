@@ -131,4 +131,17 @@ class EntitiesTest {
         bot.reply("yes");
         assertEquals(new BigDecimal("1229.45"), bank.balance());
     }
+
+    @Test
+    void spotsAccountNumbersWithTheWrongNumberOfDigits() {
+        assertEquals(Optional.of("1234567"), Entities.wrongLengthAccount("send £20 to 1234567"));
+        assertEquals(Optional.of("123456789"), Entities.wrongLengthAccount("123456789"));
+        // Eight digits is a proper account number, and six or fewer is an amount.
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("send £20 to 12345678"));
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("send 250000 to Yusuf"));
+        // Numbers written as money aren't account numbers.
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("£1234567"));
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("1234567 pounds"));
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("1234567.50"));
+    }
 }

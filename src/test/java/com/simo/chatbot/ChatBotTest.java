@@ -362,4 +362,21 @@ class ChatBotTest {
         assertTrue(bank.isSavedPayee("87654321"));
         assertFalse(bank.isSavedPayee("11112222"));
     }
+
+    @Test
+    void explainsAnAccountNumberWithTheWrongNumberOfDigits() {
+        String r = bot.reply("send £20 to 1234567");
+        assertEquals("Account numbers have 8 digits, but 1234567 has 7. "
+                + "Who should I send it to? Give a saved payee's name or an 8-digit account number.", r);
+        r = bot.reply("123456789");
+        assertTrue(r.startsWith("Account numbers have 8 digits, but 123456789 has 9. Who should I send it to?"), r);
+        r = bot.reply("12345678");
+        assertTrue(r.startsWith("Send £20.00 to Savings pot?"), r);
+
+        // At the confirmation step the transfer isn't changed or sent, and the question is asked again.
+        r = bot.reply("yes, but send it to 1122334");
+        assertEquals("Account numbers have 8 digits, but 1122334 has 7. Send £20.00 to Savings pot? (yes/no)", r);
+        assertEquals(new BigDecimal("1250.00"), bank.balance());
+        assertTrue(bot.reply("yes").contains("Sent £20.00 to Savings pot"));
+    }
 }

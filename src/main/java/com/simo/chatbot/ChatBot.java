@@ -175,7 +175,18 @@ public class ChatBot {
         pending = "transfer";
         toAccount = Entities.account(text).or(() -> bank.payeeMentionedIn(text)).orElse(null);
         amount = Entities.amount(text).orElse(null);
-        return nextTransferQuestion();
+        return accountLengthProblem(text) + nextTransferQuestion();
+    }
+
+    /**
+     * Explains a number that looks like an account number with the wrong number of digits, when no
+     * recipient could be read from the reply. Empty otherwise.
+     */
+    private String accountLengthProblem(String text) {
+        if (Entities.account(text).isPresent() || bank.payeeMentionedIn(text).isPresent()) return "";
+        return Entities.wrongLengthAccount(text)
+                .map(n -> "Account numbers have 8 digits, but " + n + " has " + n.length() + ". ")
+                .orElse("");
     }
 
     private String nextTransferQuestion() {
@@ -223,9 +234,10 @@ public class ChatBot {
             case "transfer" -> {
                 if (no) { clear(); return "OK, I've cancelled that transfer."; }
                 // Fill in whatever is still missing, so "£50 to Yusuf" answers both questions at once.
+                String hint = toAccount == null ? accountLengthProblem(text) : "";
                 if (toAccount == null) toAccount = Entities.account(text).or(() -> bank.payeeMentionedIn(text)).orElse(null);
                 if (amount == null) amount = Entities.amount(text).orElse(null);
-                return nextTransferQuestion();
+                return hint + nextTransferQuestion();
             }
             case "transfer-confirm" -> {
                 // A different amount or recipient corrects the transfer ("make it £30", "no, send it to Yusuf"),
@@ -234,6 +246,8 @@ public class ChatBot {
                     pending = "transfer";
                     return nextTransferQuestion();
                 }
+                String hint = accountLengthProblem(text);
+                if (!hint.isEmpty()) return hint + confirmQuestion();
                 if (yes) {
                     try {
                         bank.transfer(toAccount, amount);
