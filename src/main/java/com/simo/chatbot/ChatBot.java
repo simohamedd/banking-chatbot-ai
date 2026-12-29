@@ -34,7 +34,16 @@ public class ChatBot {
     private String toAccount;
     private BigDecimal amount;
 
+    /** Every intent the bot knows how to answer; the training phrases must not use any other. */
+    static final java.util.Set<String> INTENTS = java.util.Set.of("greeting", "goodbye", "balance", "transactions",
+            "hours", "payees", "block_card", "unblock_card", "transfer");
+
     public ChatBot(IntentClassifier classifier, Bank bank) {
+        var unknown = new java.util.TreeSet<>(classifier.intents());
+        unknown.removeAll(INTENTS);
+        if (!unknown.isEmpty())
+            throw new IllegalArgumentException("The training phrases use intents the bot can't answer: " + unknown
+                    + ". Known intents are " + new java.util.TreeSet<>(INTENTS));
         this.classifier = classifier;
         this.bank = bank;
     }
