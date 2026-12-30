@@ -16,6 +16,9 @@ public class Bank {
 
     public record Payment(LocalDate date, String description, BigDecimal amount) { }
 
+    /** Money that went out (and how many payments that was) and money that came in over a period. */
+    public record Spending(BigDecimal out, int payments, BigDecimal in) { }
+
     private final String ownAccount;
     private BigDecimal balance;
     private boolean cardBlocked;
@@ -73,6 +76,18 @@ public class Bank {
                 .sorted(Comparator.comparing(Payment::date).reversed())
                 .limit(n)
                 .toList();
+    }
+
+    /** Adds up the payments made on or after {@code from}, keeping money out and money in apart. */
+    public Spending spendingSince(LocalDate from) {
+        BigDecimal out = BigDecimal.ZERO, in = BigDecimal.ZERO;
+        int count = 0;
+        for (Payment p : payments) {
+            if (p.date().isBefore(from)) continue;
+            if (p.amount().signum() < 0) { out = out.add(p.amount().negate()); count++; }
+            else in = in.add(p.amount());
+        }
+        return new Spending(out, count, in);
     }
 
     /** Why a transfer to this account can't be made, or empty if it's fine. */
