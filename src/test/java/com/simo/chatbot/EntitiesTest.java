@@ -144,4 +144,38 @@ class EntitiesTest {
         assertEquals(Optional.empty(), Entities.wrongLengthAccount("1234567 pounds"));
         assertEquals(Optional.empty(), Entities.wrongLengthAccount("1234567.50"));
     }
+
+    @Test
+    void readsAccountNumbersWrittenInTwoGroups() {
+        assertEquals(Optional.of("87654321"), Entities.account("send money to 8765 4321"));
+        assertEquals(Optional.of("87654321"), Entities.account("pay 8765-4321"));
+        assertEquals(Optional.of("87654321"), Entities.account("send £20 to 8765 4321"));
+        // Neither half is an amount.
+        assertEquals(Optional.empty(), Entities.amount("send money to 8765 4321"));
+        assertEquals(money("20.00"), Entities.amount("send £20 to 8765 4321"));
+        assertEquals(money("20.00"), Entities.amount("8765 4321, £20"));
+        assertEquals(Optional.empty(), Entities.wrongLengthAccount("send £20 to 8765 4321"));
+    }
+
+    @Test
+    void numbersThatOnlyLookLikeASplitAccountAreLeftAlone() {
+        // Money, longer runs of groups and groups of other sizes aren't account numbers.
+        assertEquals(Optional.empty(), Entities.account("£1000 2000"));
+        assertEquals(Optional.empty(), Entities.account("1000 2000 pounds"));
+        assertEquals(Optional.empty(), Entities.account("1234 5678 9012"));
+        assertEquals(Optional.empty(), Entities.account("123 45678"));
+        assertEquals(Optional.empty(), Entities.account("1234 5678.50"));
+        assertEquals(money("1000.00"), Entities.amount("£1000 2000"));
+    }
+
+    @Test
+    void transferToASplitAccountNumberAsksToConfirmIt() {
+        ChatBot bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
+        String reply = bot.reply("send £20 to 8765 4321");
+        assertTrue(reply.contains("Send £20.00 to Yusuf (flatmate)?"), reply);
+        bot = new ChatBot(IntentClassifier.fromResource(), Bank.demo());
+        reply = bot.reply("I want to make a transfer");
+        reply = bot.reply("1122 3344");
+        assertTrue(reply.contains("How much would you like to send to account 11223344?"), reply);
+    }
 }

@@ -10,6 +10,14 @@ public final class Entities {
 
     private static final Pattern ACCOUNT = Pattern.compile("\\b(\\d{8})\\b");
     /**
+     * An account number written in two groups of four, as in "8765 4321" or "8765-4321". Not when it is written as
+     * money ("£1000 2000") or is part of a longer number.
+     */
+    private static final Pattern SPLIT_ACCOUNT = Pattern.compile(
+            "(?<![£\\d.,])(?<!£\\s)(?<!\\d[ -])\\b(\\d{4})(?: |-)(\\d{4})\\b(?![.,]\\d)(?![ -]\\d)"
+            + "(?!\\s?(?:pounds?|quid|gbp|p|pence|k)\\b)",
+            Pattern.CASE_INSENSITIVE);
+    /**
      * A run of 7 or 9 to 12 digits that isn't written as money: most likely an account number with a digit
      * missing or one too many. Six digits or fewer are read as an amount instead.
      */
@@ -42,7 +50,7 @@ public final class Entities {
     }
 
     public static Optional<String> account(String text) {
-        Matcher m = ACCOUNT.matcher(text);
+        Matcher m = ACCOUNT.matcher(joinSplitAccounts(text));
         return m.find() ? Optional.of(m.group(1)) : Optional.empty();
     }
 
@@ -51,7 +59,7 @@ public final class Entities {
      * say what's wrong with it instead of ignoring it.
      */
     public static Optional<String> wrongLengthAccount(String text) {
-        Matcher m = NEAR_ACCOUNT.matcher(text);
+        Matcher m = NEAR_ACCOUNT.matcher(joinSplitAccounts(text));
         return m.find() ? Optional.of(m.group(1)) : Optional.empty();
     }
 
@@ -62,7 +70,8 @@ public final class Entities {
      * that goes below a penny ("£20.555") is returned exactly as given, not rounded.
      */
     public static Optional<BigDecimal> amount(String text) {
-        Matcher m = AMOUNT.matcher(text);
+        // "8765 4321" is one account number, not an amount of £8,765 followed by another number.
+        Matcher m = AMOUNT.matcher(joinSplitAccounts(text));
         while (m.find()) {
             if (m.group(5) != null) return Optional.of(new BigDecimal(m.group(5)).movePointLeft(2));
             int g = m.group(1) != null ? 1 : m.group(3) != null ? 3 : 6;
@@ -76,6 +85,11 @@ public final class Entities {
             return Optional.of(pounds.setScale(2, java.math.RoundingMode.UNNECESSARY));
         }
         return Optional.empty();
+    }
+
+    /** The message with any account number written in two groups ("8765 4321") joined back into eight digits. */
+    static String joinSplitAccounts(String text) {
+        return SPLIT_ACCOUNT.matcher(text).replaceAll("$1$2");
     }
 
     /** How many transactions the customer asked to see, if they gave a number above zero. */
