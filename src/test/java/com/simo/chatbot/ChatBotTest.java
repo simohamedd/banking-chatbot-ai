@@ -33,7 +33,8 @@ class ChatBotTest {
                 "show what i spent recently", "transactions",
                 "when does the branch open on saturday", "hours",
                 "hello there", "greeting",
-                "ok thanks bye", "goodbye");
+                "ok thanks bye", "goodbye",
+                "how much did i spend this month?", "spending");
         unseen.forEach((text, intent) -> assertEquals(intent, c.classify(text).label(), text));
     }
 
@@ -391,5 +392,31 @@ class ChatBotTest {
         assertEquals("Account numbers have 8 digits, but 1122334 has 7. Send £20.00 to Savings pot? (yes/no)", r);
         assertEquals(new BigDecimal("1250.00"), bank.balance());
         assertTrue(bot.reply("yes").contains("Sent £20.00 to Savings pot"));
+    }
+
+    @Test
+    void addsUpSpendingOverTheLast30DaysByDefault() {
+        assertEquals("You've spent £48.97 in the last 30 days across 3 payments. £2,100.00 came in over the same time.",
+                bot.reply("how much have I spent?"));
+    }
+
+    @Test
+    void addsUpSpendingOverThePeriodAskedFor() {
+        // Only Tesco, from yesterday; the salary two days ago is outside the period.
+        assertEquals("You've spent £32.18 in the last 2 days across 1 payment.",
+                bot.reply("how much did I spend in the last 2 days?"));
+        assertEquals("You haven't spent anything today.", bot.reply("what have I spent today"));
+        bot.reply("send £20 to Yusuf");
+        bot.reply("yes");
+        assertEquals("You've spent £20.00 today across 1 payment.", bot.reply("how much have I spent today?"));
+    }
+
+    @Test
+    void spendingQuestionMidTransferKeepsTheTransferGoing() {
+        bot.reply("send money to Yusuf");
+        String r = bot.reply("how much did I spend in the last 7 days?");
+        assertTrue(r.startsWith("You've spent £48.97 in the last 7 days across 3 payments."), r);
+        assertTrue(r.endsWith("How much would you like to send to Yusuf (flatmate)?"), r);
+        assertTrue(bot.reply("£15").contains("Send £15.00 to Yusuf (flatmate)?"));
     }
 }

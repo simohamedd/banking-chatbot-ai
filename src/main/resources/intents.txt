@@ -7,6 +7,8 @@ balance	check my account balance
 balance	what's left in my current account
 balance	am i overdrawn
 balance	how much can i spend
+balance	how much is available to spend
+balance	how much money can i still spend
 balance	tell me my balance please
 balance	what do i have in savings
 transfer	send money to an account
@@ -111,3 +113,15 @@ payees	who is on my payee list
 payees	payees
 payees	who can i pay
 payees	show the people i can pay
+spending	how much have i spent this month
+spending	how much did i spend this week
+spending	what have i spent today
+spending	total spent in the last 7 days
+spending	how much money went out this month
+spending	what's my total spending this week
+spending	how much have i spent in total
+spending	add up what i spent this month
+spending	total of my outgoings
+spending	how much did i spend in the past 30 days
+spending	how much went out of my account today
+spending	what did i spend in total last week

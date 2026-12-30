@@ -1,6 +1,8 @@
 package com.simo.chatbot;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +39,14 @@ public final class Entities {
             "\\b(?:last|latest|recent|past|previous)\\s+(\\d{1,3})\\b"
             + "|\\b(\\d{1,3})\\s+(?:(?:most\\s+)?recent\\s+|latest\\s+|last\\s+)?(?:transactions?|payments?|purchases?)\\b",
             Pattern.CASE_INSENSITIVE);
+
+    /** "today", "this week", "this month", "last 14 days", "past week", "previous month". */
+    private static final Pattern PERIOD = Pattern.compile(
+            "\\b(?:(today)|this\\s+(week|month)|(?:last|past|previous)\\s+(?:(\\d{1,3})\\s+days?|(week|month)))\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /** The days a spending question covers, from {@code from} up to and including today, and how to say it. */
+    public record Period(LocalDate from, String label) { }
 
     private Entities() {
     }
@@ -92,5 +102,27 @@ public final class Entities {
      */
     public static String withoutTransactionCount(String text) {
         return COUNT.matcher(text).replaceAll(" ");
+    }
+
+    /**
+     * The period a spending question asks about, if it names one. "This week" starts on Monday and "this month" on
+     * the 1st; "last week" and "last month" are read as the last 7 and 30 days, and the label says so.
+     */
+    public static Optional<Period> spendingPeriod(String text, LocalDate today) {
+        Matcher m = PERIOD.matcher(text);
+        if (!m.find()) return Optional.empty();
+        if (m.group(1) != null) return Optional.of(new Period(today, "today"));
+        if (m.group(2) != null) return Optional.of(m.group(2).equalsIgnoreCase("week")
+                ? new Period(today.with(DayOfWeek.MONDAY), "this week")
+                : new Period(today.withDayOfMonth(1), "this month"));
+        int days = m.group(3) != null ? Integer.parseInt(m.group(3)) : m.group(4).equalsIgnoreCase("week") ? 7 : 30;
+        if (days == 0) return Optional.empty();
+        return Optional.of(days == 1 ? new Period(today, "today")
+                : new Period(today.minusDays(days - 1), "in the last " + days + " days"));
+    }
+
+    /** The message with any spending period taken out, so "last 7 days" isn't mistaken for an amount of money. */
+    public static String withoutPeriod(String text) {
+        return PERIOD.matcher(text).replaceAll(" ");
     }
 }

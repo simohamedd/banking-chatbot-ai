@@ -1,6 +1,7 @@
 package com.simo.chatbot;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -15,11 +16,12 @@ public class ChatBot {
     private static final double MIN_CONFIDENCE = 0.25;
     // A side question asked mid-conversation has to be a clearer match, so a stray reply isn't mistaken for one.
     private static final double SIDE_QUESTION_CONFIDENCE = 0.4;
-    private static final java.util.Set<String> SIDE_QUESTIONS = java.util.Set.of("balance", "transactions", "hours", "payees");
+    private static final java.util.Set<String> SIDE_QUESTIONS = java.util.Set.of("balance", "transactions", "spending", "hours", "payees");
     // Requests that replace whatever the bot was waiting on, like "I lost my card" in the middle of a transfer.
     private static final java.util.Set<String> NEW_REQUESTS = java.util.Set.of("transfer", "block_card", "unblock_card", "goodbye");
     private static final int DEFAULT_TRANSACTIONS = 5;
     private static final int MAX_TRANSACTIONS = 20;
+    private static final int DEFAULT_SPENDING_DAYS = 30;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM");
 
     // A yes or no only counts as a whole word at the start of the reply, so "yusuf" or "now what?" are not answers.
@@ -36,7 +38,7 @@ public class ChatBot {
 
     /** Every intent the bot knows how to answer; the training phrases must not use any other. */
     static final java.util.Set<String> INTENTS = java.util.Set.of("greeting", "goodbye", "balance", "transactions",
-            "hours", "payees", "block_card", "unblock_card", "transfer");
+            "spending", "hours", "payees", "block_card", "unblock_card", "transfer");
 
     public ChatBot(IntentClassifier classifier, Bank bank) {
         var unknown = new java.util.TreeSet<>(classifier.intents());
@@ -67,7 +69,7 @@ public class ChatBot {
 
         if (p.confidence() < MIN_CONFIDENCE) {
             return "I'm not sure I understood. I can check your balance, show recent transactions, "
-                    + "make a transfer, list your saved payees, block or unblock a card, or tell you branch opening hours.";
+                    + "add up your spending, make a transfer, list your saved payees, block or unblock a card, or tell you branch opening hours.";
         }
         return respond(p.label(), text);
     }
@@ -76,7 +78,7 @@ public class ChatBot {
         return switch (intent) {
             case "greeting" -> "Hello! How can I help with your account today?";
             case "goodbye" -> "Thanks for banking with us. Goodbye!";
-            case "balance", "transactions", "hours", "payees" -> answer(intent, text);
+            case "balance", "transactions", "spending", "hours", "payees" -> answer(intent, text);
             case "block_card" -> {
                 if (bank.cardBlocked()) yield "Your card is already blocked.";
                 pending = "block";
@@ -97,6 +99,7 @@ public class ChatBot {
         return switch (intent) {
             case "balance" -> "Your balance is " + Money.format(bank.balance()) + ".";
             case "transactions" -> transactions(text);
+            case "spending" -> spending(text);
             case "hours" -> "Branches are open Monday to Friday 9am to 5pm, and Saturday 9am to 1pm. They're closed on Sundays.";
             case "payees" -> payees();
             default -> throw new IllegalArgumentException(intent);
@@ -124,6 +127,19 @@ public class ChatBot {
                 .collect(Collectors.joining("\n"));
     }
 
+    /** Adds up what went out over the period asked for ("this week", "last 14 days"), the last 30 days by default. */
+    private String spending(String text) {
+        LocalDate today = LocalDate.now();
+        var period = Entities.spendingPeriod(text, today).orElse(new Entities.Period(
+                today.minusDays(DEFAULT_SPENDING_DAYS - 1), "in the last " + DEFAULT_SPENDING_DAYS + " days"));
+        var s = bank.spendingSince(period.from());
+        String reply = s.payments() == 0 ? "You haven't spent anything " + period.label() + "."
+                : "You've spent " + Money.format(s.out()) + " " + period.label() + " across " + s.payments()
+                        + (s.payments() == 1 ? " payment." : " payments.");
+        if (s.in().signum() > 0) reply += " " + Money.format(s.in()) + " came in over the same time.";
+        return reply;
+    }
+
     /** Lists saved payees with their account numbers, so the customer knows who they can pay by name. */
     private String payees() {
         var saved = bank.payees();
@@ -141,7 +157,12 @@ public class ChatBot {
         if (!SIDE_QUESTIONS.contains(p.label()) || p.confidence() < SIDE_QUESTION_CONFIDENCE) return false;
         if (isYes(text) || isNo(text)) return false;
         // "show my last 3 transactions" asks for three transactions, it doesn't give a £3 amount.
-        String rest = p.label().equals("transactions") ? Entities.withoutTransactionCount(text) : text;
+        // Likewise "how much did I spend in the last 7 days?" gives a period, not £7.
+        String rest = switch (p.label()) {
+            case "transactions" -> Entities.withoutTransactionCount(text);
+            case "spending" -> Entities.withoutPeriod(text);
+            default -> text;
+        };
         return Entities.amount(rest).isEmpty() && Entities.account(rest).isEmpty()
                 && bank.payeeMentionedIn(rest).isEmpty();
     }
